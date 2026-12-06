@@ -25,7 +25,7 @@ Cara membaca: `[x]` selesai, `[ ]` belum. Item bertanda "(sebagian)" berarti ada
 ## Fitur Tier 2
 
 - [x] Undo/Redo (tombol, Ctrl+Z / Ctrl+Y)
-- [ ] WIP Limit
+- [ ] WIP Limit (pengaturan batas dan tampilan jumlah sudah ada; penegakan dan melebihi batas belum ada)
 - [ ] Keyboard-first (pilih, pindah, drop lewat keyboard)
 - [ ] Optimistic UI dan rollback
 - [ ] Command Palette (Ctrl+K)
@@ -37,7 +37,11 @@ Cara membaca: `[x]` selesai, `[ ]` belum. Item bertanda "(sebagian)" berarti ada
 - [x] Tambah, edit, hapus, dan pindah card (semua lewat Command, bisa di-undo)
 - [x] Drag & drop antar kolom dan dalam kolom
 - [x] Persistence lokal (IndexedDB)
-- [ ] Tambah, ganti nama, dan hapus kolom
+- [x] EditColumnCommand (logika dan test): ganti nama kolom dan atur wipLimit
+- [x] UI pengaturan kolom (ganti nama dan wipLimit)
+- [ ] Tambah kolom
+- [x] Ganti nama kolom
+- [ ] Hapus kolom
 - [ ] Ganti nama board
 
 ## Definition of Done
@@ -54,7 +58,7 @@ Cara membaca: `[x]` selesai, `[ ]` belum. Item bertanda "(sebagian)" berarti ada
 - [ ] Live demo ter-deploy
 - [ ] README lengkap (tech stack, cara menjalankan, tautan demo, keputusan arsitektur)
 
-Jumlah test saat ini: 91 Test
+Jumlah test saat ini: 112 Test
 
 ## Tooling dan Praktik
 
@@ -99,6 +103,7 @@ Jumlah test saat ini: 91 Test
 | Gagal menyimpan tidak mematikan aplikasi dan user diberi tahu                                 | Tugas utama user tidak boleh terhalang masalah penyimpanan                                                                                      |
 | Data tersimpan yang tidak valid dicadangkan ke `board-backup`                                 | Jangan menimpa data yang mungkin masih bisa dipulihkan                                                                                          |
 | Dua tab saling menimpa (yang terakhir menang)                                                 | Keterbatasan yang diketahui dan diterima untuk saat ini                                                                                         |
+| ID adalah identitas, bukan label                                                              | Tidak berubah saat nama berubah, dan makna disimpan sebagai properti terpisah, bukan di ID                                                      | Referensi dari columnOrder, card.columnId, DOM, dan riwayat undo tetap valid |
 
 ## Urutan Berikutnya
 
