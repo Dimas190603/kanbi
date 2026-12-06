@@ -66,7 +66,8 @@ async function bootstrap() {
     boardEl: document.querySelector('#board'),
     undoBtn: document.querySelector('#undo-btn'),
     redoBtn: document.querySelector('#redo-btn'),
-    editDialog: document.querySelector('#edit-card-dialog'),
+    editCardDialog: document.querySelector('#edit-card-dialog'),
+    editColumnDialog: document.querySelector('#edit-column-dialog'),
   });
 }
 

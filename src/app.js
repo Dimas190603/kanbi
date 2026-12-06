@@ -6,11 +6,13 @@ import CreateCardCommand from './commands/CreateCardCommand.js';
 import DeleteCardCommand from './commands/DeleteCardCommand.js';
 import MoveCardCommand from './commands/MoveCardCommand.js';
 import EditCardCommand from './commands/EditCardCommand.js';
+import EditColumnCommand from './commands/EditColumnCommand.js';
 
 // -----> Core <-----
 import { findColumnIdByCardId } from './core/selectors.js';
 import { getDropIndex } from './core/dropIndex.js';
 import { getCardChanges } from './core/cardChanges.js';
+import { parseWipLimit, getColumnChanges } from './core/columnChanges.js';
 
 export default function initApp({
   store,
@@ -18,11 +20,20 @@ export default function initApp({
   boardEl,
   undoBtn,
   redoBtn,
-  editDialog,
+  editCardDialog,
+  editColumnDialog,
 }) {
-  if (!store || !manager || !boardEl || !undoBtn || !redoBtn) {
+  if (
+    !store ||
+    !manager ||
+    !boardEl ||
+    !undoBtn ||
+    !redoBtn ||
+    !editCardDialog ||
+    !editColumnDialog
+  ) {
     throw new Error(
-      'initApp: butuh { store, manager, boardEl, undoBtn, redoBtn}. Periksa pemanggilan di main.js'
+      'initApp: butuh { store, manager, boardEl, undoBtn, redoBtn, editCardDialog, editColumnDialog}. Periksa pemanggilan di main.js'
     );
   }
 
@@ -44,7 +55,7 @@ export default function initApp({
   // Undo / Redo lewat keyboard
   document.addEventListener('keydown', (event) => {
     // Jangan membajak undo bawaan browser saat user sedang mengetik
-    if (editDialog.open) return;
+    if (editCardDialog.open || editColumnDialog.open) return;
     if (event.target.matches('input, textarea, [contenteditable="true"]'))
       return;
     if (!(event.ctrlKey || event.metaKey)) return;
@@ -91,12 +102,13 @@ export default function initApp({
   });
 
   // =====> Command Edit Card <=====
-  const editForm = editDialog.querySelector('form');
+  const editForm = editCardDialog.querySelector('form');
   const titleInput = editForm.elements.title;
   const descriptionInput = editForm.elements.description;
-  const cancelBtn = editDialog.querySelector('#edit-card-cancel');
+  const cancelBtn = editCardDialog.querySelector('#edit-card-cancel');
   let editingCardId = null;
 
+  // =====> Open Dialog Card <=====
   boardEl.addEventListener('click', (e) => {
     const btn = e.target.closest('.edit-card-btn');
     if (!btn) return;
@@ -107,14 +119,14 @@ export default function initApp({
     editingCardId = card.id;
     titleInput.value = card.title;
     descriptionInput.value = card.description ?? '';
-    editDialog.showModal();
+    editCardDialog.showModal();
   });
   // --- Edit Save Button ---
   editForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const card = store.getState().cards[editingCardId];
     if (!card) {
-      editDialog.close();
+      editCardDialog.close();
       return;
     }
 
@@ -129,16 +141,109 @@ export default function initApp({
       description: descriptionInput.value.trim(),
     });
 
-    editDialog.close();
+    editCardDialog.close();
     if (Object.keys(changes).length === 0) return;
 
     manager.execute(new EditCardCommand(store, card.id, changes));
   });
   // --- Edit Cancelled Button ---
-  cancelBtn.addEventListener('click', () => editDialog.close());
+  cancelBtn.addEventListener('click', () => editCardDialog.close());
 
-  editDialog.addEventListener('close', () => {
+  editCardDialog.addEventListener('close', () => {
     editingCardId = null;
+  });
+
+  // =====> Edit Column <=====
+  const columnEditDialog = document.querySelector('#edit-column-dialog');
+  const columnForm = editColumnDialog.querySelector('form');
+  const columnNameInput = editColumnDialog.querySelector('[name="name"]');
+  const columnLimitInput = editColumnDialog.querySelector('[name="wipLimit"]');
+  const columnErrorEl = editColumnDialog.querySelector('#edit-column-error');
+  const columnCancelBtn = editColumnDialog.querySelector('#edit-column-cancel');
+
+  if (
+    !columnEditDialog ||
+    !columnForm ||
+    !columnNameInput ||
+    !columnLimitInput ||
+    !columnErrorEl ||
+    !columnCancelBtn
+  ) {
+    throw new Error(
+      'initApp: dialog column harus punya <form>, [name: "name"], [name: "wipLimit"], #edit-column-error, #edit-column-cancel'
+    );
+  }
+
+  let editingColumnId = null;
+
+  const showColumnError = (message) => {
+    columnErrorEl.textContent = message;
+    columnErrorEl.hidden = false;
+  };
+
+  const clearColumnError = () => {
+    columnErrorEl.textContent = '';
+    columnErrorEl.hidden = true;
+  };
+
+  // --- Open the Dialog ---
+  boardEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('.edit-column-btn');
+    if (!btn) return;
+
+    const column = store.getState().columns[btn.dataset.columnId];
+    if (!column) return;
+
+    editingColumnId = column.id;
+    columnNameInput.value = column.name;
+    columnLimitInput.value = column.wipLimit ?? '';
+    clearColumnError();
+    editColumnDialog.showModal();
+  });
+
+  // --- Save Edit Column ---
+  columnForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+
+    const column = store.getState().columns[editingColumnId];
+    if (!column) {
+      editColumnDialog.close();
+      return;
+    }
+
+    const name = columnNameInput.value.trim();
+    if (!name) {
+      showColumnError('Nama column harus diisi!');
+      columnNameInput.focus();
+      return;
+    }
+
+    if (columnLimitInput.validity.badInput) {
+      showColumnError(
+        'The WIP limit must be an integer 1 or greater, or left blank!'
+      );
+      columnLimitInput.focus();
+      return;
+    }
+
+    const limit = parseWipLimit(columnLimitInput.value);
+    if (!limit.ok) {
+      showColumnError(limit.error);
+      columnLimitInput.focus();
+      return;
+    }
+
+    const changes = getColumnChanges(column, { name, wipLimit: limit.value });
+
+    editColumnDialog.close();
+    if (Object.keys(changes).length === 0) return;
+
+    manager.execute(new EditColumnCommand(store, column.id, changes));
+  });
+
+  columnCancelBtn.addEventListener('click', () => editColumnDialog.close());
+  editColumnDialog.addEventListener('close', () => {
+    editingColumnId = null;
   });
 
   // =====> Drag & Drop (native HTML) <=====

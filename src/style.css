@@ -40,13 +40,21 @@
     outline-offset: 4px;
   }
 
-  #edit-card-dialog::backdrop {
+  #edit-card-dialog::backdrop,
+  #edit-column-dialog::backdrop {
     background: rgb(0 0 0 / 0.4);
   }
-  #edit-card-dialog form {
+  #edit-card-dialog form,
+  #edit-column-dialog form {
     display: grid;
     gap: 0.5rem;
     min-width: min(90vw, 24rem);
+  }
+
+  .column-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
 
   @media (max-width: 1024px) {

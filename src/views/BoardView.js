@@ -35,8 +35,27 @@ export function createColumnElement(column, cards) {
   container.className = 'column';
   container.dataset.columnId = column.id;
 
+  const header = document.createElement('div');
+  header.className = 'column-header';
+
   const title = document.createElement('h2');
   title.textContent = column.name;
+
+  const meta = document.createElement('span');
+  meta.className = 'column-meta';
+  meta.textContent =
+    column.wipLimit == null
+      ? `${cards.length}`
+      : `${cards.length}/${column.wipLimit}`;
+
+  const settingsBtn = document.createElement('button');
+  settingsBtn.type = 'button';
+  settingsBtn.className = 'edit-column-btn';
+  settingsBtn.textContent = 'Edit';
+  settingsBtn.setAttribute('aria-label', `Adjust columns ${column.name}`);
+  settingsBtn.dataset.columnId = column.id;
+
+  header.append(title, meta, settingsBtn);
 
   const list = document.createElement('ul');
   list.className = 'card-list';
@@ -66,7 +85,7 @@ export function createColumnElement(column, cards) {
   button.textContent = 'Add';
 
   form.append(input, button);
-  container.append(title, form, list);
+  container.append(header, list, form);
   return container;
 }
 
