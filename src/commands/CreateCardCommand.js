@@ -1,4 +1,5 @@
 import Command from '../core/Command.js';
+import { assertCanAcceptCard } from '../core/wipLimit.js';
 
 export default class CreateCardCommand extends Command {
   constructor(store, card) {
@@ -11,6 +12,7 @@ export default class CreateCardCommand extends Command {
     const state = this.store.getState();
     const columnId = this.card.columnId;
     const column = state.columns[columnId];
+    assertCanAcceptCard(column);
 
     // New Cards
     const newCards = {

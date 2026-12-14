@@ -1,4 +1,5 @@
 import Command from '../core/Command.js';
+import { assertCanAcceptCard } from '../core/wipLimit.js';
 
 export default class MoveCardCommand extends Command {
   constructor(store, cardId, sourceColumnId, destinationColumnId, toIndex) {
@@ -20,6 +21,10 @@ export default class MoveCardCommand extends Command {
       throw new Error(
         `MoveCardCommand: card "${this.cardId}" tidak ada dikolom "${this.sourceColumnId}"`
       );
+    }
+
+    if (this.sourceColumnId !== this.destinationColumnId) {
+      assertCanAcceptCard(state.columns[this.destinationColumnId]);
     }
 
     this.#move(this.sourceColumnId, this.destinationColumnId, this.toIndex);

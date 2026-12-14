@@ -34,16 +34,18 @@ export default class CommandManager {
 
   undo() {
     if (!this.canUndo()) return;
-    const command = this.undoStack.pop();
+    const command = this.undoStack[this.undoStack.length - 1];
     command.undo();
+    this.undoStack.pop();
     this.redoStack.push(command);
     this.#notify();
   }
 
   redo() {
     if (!this.canRedo()) return;
-    const command = this.redoStack.pop();
+    const command = this.redoStack[this.redoStack.length - 1];
     command.execute();
+    this.redoStack.pop();
     this.undoStack.push(command);
     this.#notify();
   }

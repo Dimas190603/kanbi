@@ -3,22 +3,29 @@ import Store from '../../src/core/Store.js';
 import Card from '../../src/models/Card.js';
 import Column from '../../src/models/Column.js';
 import MoveCardCommand from '../../src/commands/MoveCardCommand.js';
+import { WipLimitError } from '../../src/core/wipLimit.js';
 
 // ------> Helper <------
 const makeCard = (id, columnId) =>
   new Card({ id, title: id, description: id, columnId });
 
 // ------> Setup membuat 2 kolom <------
-function setup({ col1 = [], col2 = [] } = {}) {
+function setup({ col1 = [], col2 = [], limit1 = null, limit2 = null } = {}) {
   const cards = {};
   col1.forEach((id) => (cards[id] = makeCard(id, col1)));
   col2.forEach((id) => (cards[id] = makeCard(id, col2)));
 
-  const source = new Column({ id: 'col-1', name: 'To Do', cardIds: col1 });
+  const source = new Column({
+    id: 'col-1',
+    name: 'To Do',
+    cardIds: col1,
+    wipLimit: limit1,
+  });
   const destination = new Column({
     id: 'col-2',
     name: 'In Progres',
     cardIds: col2,
+    wipLimit: limit2,
   });
 
   const store = new Store({
@@ -185,5 +192,60 @@ describe('MoveCardCommand', () => {
         new MoveCardCommand(store, 'card-404', 'col-1', 'col-2', 0).execute()
       ).toThrow('card-404');
     });
+  });
+});
+
+describe('MoveCardCommand and WIP limit', () => {
+  it('Menolak pindah ke kolom yang sudah penuh, tanpa menubah state', () => {
+    const { store } = setup({ col1: ['a'], col2: ['x', 'y'], limit2: 2 });
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    expect(() =>
+      new MoveCardCommand(store, 'a', 'col-1', 'col-2', 0).execute()
+    ).toThrow(WipLimitError);
+
+    expect(idsOf(store, 'col-1')).toEqual(['a']);
+    expect(idsOf(store, 'col-2')).toEqual(['x', 'y']);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('Menolak pindah masuk ke kolom yang melebihi batas', () => {
+    const { store } = setup({ col1: ['a'], col2: ['x', 'y', 'z'], limit2: 2 });
+    expect(() =>
+      new MoveCardCommand(store, 'a', 'col-1', 'col-2', 0).execute()
+    ).toThrow(WipLimitError);
+  });
+
+  it('Menerima pindah ke kolom yang masih memiliki ruang', () => {
+    const { store } = setup({ col1: ['a'], col2: ['x'], limit2: 2 });
+    new MoveCardCommand(store, 'a', 'col-1', 'col-2', 0).execute();
+
+    expect(idsOf(store, 'col-2')).toEqual(['a', 'x']);
+  });
+
+  it('Mengatur ulang urutan card di dalam kolom yang penuh tetap diizinkan', () => {
+    const { store } = setup({ col1: ['a', 'b', 'c'], limit1: 3 });
+    new MoveCardCommand(store, 'a', 'col-1', 'col-1', 2).execute();
+
+    expect(idsOf(store, 'col-1')).toEqual(['b', 'c', 'a']);
+  });
+
+  it('Memindahkan card KELUAR dari kolom yang melebihi batas diizinkan', () => {
+    const { store } = setup({
+      col1: ['a', 'b'],
+      limit1: 1,
+    });
+    new MoveCardCommand(store, 'b', 'col-1', 'col-2', 0).execute();
+    expect(idsOf(store, 'col-1')).toEqual(['a']);
+  });
+
+  it('undo() tidak dijaga: mengembalikan card ke kolom yang melebihi batas', () => {
+    const { store } = setup({ col1: ['a', 'b'], limit1: 1 });
+    const command = new MoveCardCommand(store, 'a', 'col-1', 'col-2', 0);
+    command.execute();
+
+    expect(() => command.undo()).not.toThrow();
+    expect(idsOf(store, 'col-1')).toEqual(['a', 'b']);
   });
 });

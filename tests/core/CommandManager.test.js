@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import CommandManager from '../../src/core/CommandManager';
+import Command from '../../src/core/Command';
 
 const makeCommand = () => ({ execute: vi.fn(), undo: vi.fn() });
 
@@ -45,6 +46,60 @@ describe('CommandManager', () => {
     const unsubscribe = manager.subscribe(listener);
     unsubscribe();
     manager.execute(makeCommand());
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('undo yang melempar error membiarkan command tetap di undoStack', () => {
+    const manager = new CommandManager();
+    const command = {
+      execute: vi.fn(),
+      undo: vi.fn(() => {
+        throw new Error('Failed');
+      }),
+    };
+
+    manager.execute(command);
+
+    expect(() => manager.undo()).toThrow('Failed');
+
+    expect(manager.canUndo()).toBe(true);
+    expect(manager.canRedo()).toBe(false);
+  });
+
+  it('redo yang melempar error membiarkan command tetap di redoStack', () => {
+    const manager = new CommandManager();
+    let calls = 0;
+    const command = {
+      execute: vi.fn(() => {
+        calls += 1;
+        if (calls > 1) throw new Error('Failed');
+      }),
+      undo: vi.fn(),
+    };
+
+    manager.execute(command);
+    manager.undo();
+
+    expect(() => manager.redo()).toThrow('Failed');
+
+    expect(manager.canRedo()).toBe(true);
+    expect(manager.canUndo()).toBe(false);
+  });
+
+  it('listener tidak dipanggil kalau undo gagal', () => {
+    const manager = new CommandManager();
+    manager.execute({
+      execute: vi.fn(),
+      undo: () => {
+        throw new Error('Failed');
+      },
+    });
+
+    const listener = vi.fn();
+    manager.subscribe(listener);
+
+    expect(() => manager.undo()).toThrow();
+
     expect(listener).not.toHaveBeenCalled();
   });
 });
