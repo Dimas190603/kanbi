@@ -25,7 +25,7 @@ Cara membaca: `[x]` selesai, `[ ]` belum. Item bertanda "(sebagian)" berarti ada
 ## Fitur Tier 2
 
 - [x] Undo/Redo (tombol, Ctrl+Z / Ctrl+Y)
-- [ ] WIP Limit (pengaturan batas dan tampilan jumlah sudah ada; penegakan dan melebihi batas belum ada)
+- [ ] WIP Limit (aturan di command selesai dan teruji; penanda visual, pemblokiran saat drag, dan pesan penolakan di UI belum)
 - [ ] Keyboard-first (pilih, pindah, drop lewat keyboard)
 - [ ] Optimistic UI dan rollback
 - [ ] Command Palette (Ctrl+K)
@@ -58,7 +58,7 @@ Cara membaca: `[x]` selesai, `[ ]` belum. Item bertanda "(sebagian)" berarti ada
 - [ ] Live demo ter-deploy
 - [ ] README lengkap (tech stack, cara menjalankan, tautan demo, keputusan arsitektur)
 
-Jumlah test saat ini: 112 Test
+Jumlah test saat ini: 153 Test
 
 ## Tooling dan Praktik
 
@@ -75,6 +75,7 @@ Jumlah test saat ini: 112 Test
 - [x] Audit console browser
 - [ ] Perbarui Charter: `EventBus` tidak dibuat karena `Store` dan `CommandManager` sudah punya observer sendiri
 - [ ] Samakan bahasa UI
+- [x] CommandManager tahan error (undo/redo yang gagal tidak merusak riwayat)
 
 ## Utang Teknis
 
@@ -84,26 +85,28 @@ Jumlah test saat ini: 112 Test
 
 ## Keputusan Arsitektur
 
-| Keputusan                                                                                     | Alasan                                                                                                                                          |
-| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| MVP: View hanya menggambar, Presenter (`app.js`) merakit command dan menangani event          | Logika terpisah dari tampilan sehingga bisa dites tanpa browser                                                                                 |
-| Satu `Store` dengan observer buatan sendiri                                                   | Aliran data satu arah; seluruh UI bereaksi lewat `subscribe`; menunjukkan prinsip di balik React/Redux tanpa library                            |
-| State immutable (spread + override, tidak pernah memutasi)                                    | Perubahan terdeteksi lewat perbandingan referensi dan undo/redo aman                                                                            |
-| State ternormalisasi (`cards` dan `columns` per id, `cardIds` dan `columnOrder` untuk urutan) | Pencarian per id cepat dan memindahkan card tidak menyalin data                                                                                 |
-| Setiap aksi adalah Command                                                                    | Aksi menjadi object yang tahu cara menjalankan dan membatalkan dirinya                                                                          |
-| Undo/redo dipilih sebagai engineering showcase                                                | Tidak semua aplikasi Kanban punya undo penuh; dipilih karena memaksa desain command dan state yang disiplin                                     |
-| Riwayat undo tidak disimpan setelah refresh                                                   | Command memegang referensi ke store dan tidak bisa diserialisasi; menjalankan ulang undo lama terhadap state yang berbeda berisiko merusak data |
-| Command hanya menyimpan id dan selalu membaca state terbaru saat dijalankan                   | Snapshot kolom menjadi basi setelah command lain berjalan (bug nyata yang pernah terjadi)                                                       |
-| Id dan timestamp dibuat sebelum command dibuat                                                | Redo menghasilkan data yang persis sama                                                                                                         |
-| Presenter tidak membuat command kalau tidak ada perubahan                                     | `CommandManager.execute` selalu mengisi undoStack dan mengosongkan redoStack                                                                    |
-| Posisi sisip drag dihitung terhadap daftar tanpa card yang di-drag                            | Cocok dengan konvensi `toIndex` pada command dan menghindari off-by-one                                                                         |
-| Drag & drop native HTML5                                                                      | Tanpa library; batasnya: tidak ada dukungan layar sentuh                                                                                        |
-| Edit card lewat `<dialog>` di luar `#board`                                                   | Render ulang papan tidak menghapus form yang sedang diisi; focus trap dan tombol Escape bawaan browser                                          |
-| Persistence IndexedDB tanpa library, debounce 300 ms, flush saat `visibilitychange`           | Dipilih sebagai showcase; flush mengurangi risiko kehilangan perubahan terakhir (best effort)                                                   |
-| Gagal menyimpan tidak mematikan aplikasi dan user diberi tahu                                 | Tugas utama user tidak boleh terhalang masalah penyimpanan                                                                                      |
-| Data tersimpan yang tidak valid dicadangkan ke `board-backup`                                 | Jangan menimpa data yang mungkin masih bisa dipulihkan                                                                                          |
-| Dua tab saling menimpa (yang terakhir menang)                                                 | Keterbatasan yang diketahui dan diterima untuk saat ini                                                                                         |
-| ID adalah identitas, bukan label                                                              | Tidak berubah saat nama berubah, dan makna disimpan sebagai properti terpisah, bukan di ID                                                      | Referensi dari columnOrder, card.columnId, DOM, dan riwayat undo tetap valid |
+| Keputusan                                                                                                                                                                                                   | Alasan                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| MVP: View hanya menggambar, Presenter (`app.js`) merakit command dan menangani event                                                                                                                        | Logika terpisah dari tampilan sehingga bisa dites tanpa browser                                                                                 |
+| Satu `Store` dengan observer buatan sendiri                                                                                                                                                                 | Aliran data satu arah; seluruh UI bereaksi lewat `subscribe`; menunjukkan prinsip di balik React/Redux tanpa library                            |
+| State immutable (spread + override, tidak pernah memutasi)                                                                                                                                                  | Perubahan terdeteksi lewat perbandingan referensi dan undo/redo aman                                                                            |
+| State ternormalisasi (`cards` dan `columns` per id, `cardIds` dan `columnOrder` untuk urutan)                                                                                                               | Pencarian per id cepat dan memindahkan card tidak menyalin data                                                                                 |
+| Setiap aksi adalah Command                                                                                                                                                                                  | Aksi menjadi object yang tahu cara menjalankan dan membatalkan dirinya                                                                          |
+| Undo/redo dipilih sebagai engineering showcase                                                                                                                                                              | Tidak semua aplikasi Kanban punya undo penuh; dipilih karena memaksa desain command dan state yang disiplin                                     |
+| Riwayat undo tidak disimpan setelah refresh                                                                                                                                                                 | Command memegang referensi ke store dan tidak bisa diserialisasi; menjalankan ulang undo lama terhadap state yang berbeda berisiko merusak data |
+| Command hanya menyimpan id dan selalu membaca state terbaru saat dijalankan                                                                                                                                 | Snapshot kolom menjadi basi setelah command lain berjalan (bug nyata yang pernah terjadi)                                                       |
+| Id dan timestamp dibuat sebelum command dibuat                                                                                                                                                              | Redo menghasilkan data yang persis sama                                                                                                         |
+| Presenter tidak membuat command kalau tidak ada perubahan                                                                                                                                                   | `CommandManager.execute` selalu mengisi undoStack dan mengosongkan redoStack                                                                    |
+| Posisi sisip drag dihitung terhadap daftar tanpa card yang di-drag                                                                                                                                          | Cocok dengan konvensi `toIndex` pada command dan menghindari off-by-one                                                                         |
+| Drag & drop native HTML5                                                                                                                                                                                    | Tanpa library; batasnya: tidak ada dukungan layar sentuh                                                                                        |
+| Edit card lewat `<dialog>` di luar `#board`                                                                                                                                                                 | Render ulang papan tidak menghapus form yang sedang diisi; focus trap dan tombol Escape bawaan browser                                          |
+| Persistence IndexedDB tanpa library, debounce 300 ms, flush saat `visibilitychange`                                                                                                                         | Dipilih sebagai showcase; flush mengurangi risiko kehilangan perubahan terakhir (best effort)                                                   |
+| Gagal menyimpan tidak mematikan aplikasi dan user diberi tahu                                                                                                                                               | Tugas utama user tidak boleh terhalang masalah penyimpanan                                                                                      |
+| Data tersimpan yang tidak valid dicadangkan ke `board-backup`                                                                                                                                               | Jangan menimpa data yang mungkin masih bisa dipulihkan                                                                                          |
+| Dua tab saling menimpa (yang terakhir menang)                                                                                                                                                               | Keterbatasan yang diketahui dan diterima untuk saat ini                                                                                         |
+| ID adalah identitas, bukan label                                                                                                                                                                            | Tidak berubah saat nama berubah, dan makna disimpan sebagai properti terpisah, bukan di ID                                                      | Referensi dari columnOrder, card.columnId, DOM, dan riwayat undo tetap valid |
+| WIP limit ditegakkan di command (invarian domain), bukan hanya di UI / UI bisa dilewati; command adalah penjaga terakhir                                                                                    |
+| Undo tidak dijaga aturan WIP; redo memakai execute() yang dijaga / Undo memulihkan keadaan yang pernah ada (termasuk kolom yang melebihi batas); redo aman karena tumpukan LIFO mengulang keadaan yang sama |
 
 ## Urutan Berikutnya
 
