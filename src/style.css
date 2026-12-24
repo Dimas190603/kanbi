@@ -35,6 +35,34 @@
   .card-list {
     min-height: 40px;
   }
+
+  .column--full {
+    outline: 2px solid #d97706;
+    outline-offset: 4px;
+  }
+  .column--over {
+    outline: 2px solid #dc2626;
+    outline-offset: 4px;
+  }
+  .column-status {
+    font-weight: 600;
+    font-size: 0.8rem;
+  }
+
+  .column.drop-blocked {
+    outline: 2px dashed #dc2626;
+    outline-offset: 4px;
+    cursor: not-allowed;
+  }
+
+  #board-notice {
+    margin: 0.5rem 0;
+    color: #b45309;
+  }
+  #board-notice:empty {
+    margin: 0;
+  }
+
   .column.drop-target {
     outline: 2px dashed #6366f1;
     outline-offset: 4px;

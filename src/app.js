@@ -13,6 +13,7 @@ import { findColumnIdByCardId } from './core/selectors.js';
 import { getDropIndex } from './core/dropIndex.js';
 import { getCardChanges } from './core/cardChanges.js';
 import { parseWipLimit, getColumnChanges } from './core/columnChanges.js';
+import { WipLimitError, canMoveCardToColumn } from './core/wipLimit.js';
 
 export default function initApp({
   store,
@@ -22,6 +23,7 @@ export default function initApp({
   redoBtn,
   editCardDialog,
   editColumnDialog,
+  noticeEl,
 }) {
   if (
     !store ||
@@ -30,7 +32,8 @@ export default function initApp({
     !undoBtn ||
     !redoBtn ||
     !editCardDialog ||
-    !editColumnDialog
+    !editColumnDialog ||
+    !noticeEl
   ) {
     throw new Error(
       'initApp: butuh { store, manager, boardEl, undoBtn, redoBtn, editCardDialog, editColumnDialog}. Periksa pemanggilan di main.js'
@@ -40,6 +43,27 @@ export default function initApp({
   const updateButtons = () => {
     undoBtn.disabled = !manager.canUndo();
     redoBtn.disabled = !manager.canRedo();
+  };
+
+  const showNotice = (message) => {
+    noticeEl.textContent = message;
+  };
+
+  const clearNotice = () => {
+    noticeEl.textContent = '';
+  };
+
+  const run = (command) => {
+    try {
+      manager.execute(command);
+      clearNotice();
+    } catch (error) {
+      if (error instanceof WipLimitError) {
+        showNotice(error.message);
+        return;
+      }
+      throw error;
+    }
   };
 
   // Render awal + subscribe (dipasang sekali, di elemen yang tidak pernah dibuat ulang)
@@ -85,7 +109,7 @@ export default function initApp({
       description: '',
       columnId: form.dataset.columnId,
     });
-    manager.execute(new CreateCardCommand(store, card));
+    run(new CreateCardCommand(store, card));
   });
 
   // =====> Command Delete Card <=====
@@ -98,7 +122,7 @@ export default function initApp({
     const columnId = findColumnIdByCardId(state, cardId);
     if (!columnId) return;
 
-    manager.execute(new DeleteCardCommand(store, columnId, cardId));
+    run(new DeleteCardCommand(store, columnId, cardId));
   });
 
   // =====> Command Edit Card <=====
@@ -144,7 +168,7 @@ export default function initApp({
     editCardDialog.close();
     if (Object.keys(changes).length === 0) return;
 
-    manager.execute(new EditCardCommand(store, card.id, changes));
+    run(new EditCardCommand(store, card.id, changes));
   });
   // --- Edit Cancelled Button ---
   cancelBtn.addEventListener('click', () => editCardDialog.close());
@@ -238,7 +262,7 @@ export default function initApp({
     editColumnDialog.close();
     if (Object.keys(changes).length === 0) return;
 
-    manager.execute(new EditColumnCommand(store, column.id, changes));
+    run(new EditColumnCommand(store, column.id, changes));
   });
 
   columnCancelBtn.addEventListener('click', () => editColumnDialog.close());
@@ -249,12 +273,42 @@ export default function initApp({
   // =====> Drag & Drop (native HTML) <=====
   let draggedCardId = null;
 
+  const clearDropMarks = () =>
+    boardEl
+      .querySelectorAll('.drop-target, .drop-blocked')
+      .forEach((el) => el.classList.remove('drop-target', 'drop-blocked'));
+
   const resetDragState = () => {
     draggedCardId = null;
+    clearDropMarks();
     boardEl
-      .querySelectorAll('.dragging, .drop-target')
-      .forEach((el) => el.classList.remove('dragging', 'drop-target'));
+      .querySelectorAll('.dragging')
+      .forEach((el) => el.classList.remove('dragging'));
   };
+
+  boardEl.addEventListener('dragover', (e) => {
+    if (!draggedCardId) return;
+
+    const columnEl = e.target.closest('.column');
+    if (!columnEl) return;
+
+    const allowed = canMoveCardToColumn(
+      store.getState(),
+      draggedCardId,
+      columnEl.dataset.columnId
+    );
+    const mark = allowed ? 'drop-target' : 'drop-blocked';
+
+    if (!columnEl.classList.contains(mark)) {
+      clearDropMarks();
+      columnEl.classList.add(mark);
+    }
+
+    if (!allowed) return;
+
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  });
 
   boardEl.addEventListener('dragstart', (e) => {
     const cardEl = e.target.closest?.('.card');
@@ -264,23 +318,6 @@ export default function initApp({
     e.dataTransfer.setData('text/plain', draggedCardId);
     e.dataTransfer.effectAllowed = 'move';
     cardEl.classList.add('dragging');
-  });
-
-  boardEl.addEventListener('dragover', (e) => {
-    if (!draggedCardId) return;
-
-    const columnEl = e.target.closest('.column');
-    if (!columnEl) return;
-
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-
-    if (!columnEl.classList.contains('drop-target')) {
-      boardEl
-        .querySelectorAll('.drop-target')
-        .forEach((e) => e.classList.remove('drop-target'));
-      columnEl.classList.add('drop-target');
-    }
   });
 
   boardEl.addEventListener('drop', (e) => {
@@ -306,9 +343,7 @@ export default function initApp({
     const isNoOp = fromColumnId === toColumnId && fromIndex === toIndex;
     if (isNoOp) return;
 
-    manager.execute(
-      new MoveCardCommand(store, cardId, fromColumnId, toColumnId, toIndex)
-    );
+    run(new MoveCardCommand(store, cardId, fromColumnId, toColumnId, toIndex));
   });
 
   boardEl.addEventListener('dragend', resetDragState);

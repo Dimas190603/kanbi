@@ -1,3 +1,5 @@
+import { getWipStatus } from '../core/wipLimit';
+
 export function createCardElement(card) {
   const item = document.createElement('li');
   item.className = 'card';
@@ -55,7 +57,20 @@ export function createColumnElement(column, cards) {
   settingsBtn.setAttribute('aria-label', `Adjust columns ${column.name}`);
   settingsBtn.dataset.columnId = column.id;
 
-  header.append(title, meta, settingsBtn);
+  const status = getWipStatus(column);
+  const headerParts = [title, meta];
+
+  if (status === 'full' || status === 'over') {
+    container.classList.add(`column--${status}`);
+
+    const statusEl = document.createElement('span');
+    statusEl.className = 'column-status';
+    statusEl.textContent = status === 'over' ? 'Over Limit' : 'Full';
+    headerParts.push(statusEl);
+  }
+
+  headerParts.push(settingsBtn);
+  header.append(...headerParts);
 
   const list = document.createElement('ul');
   list.className = 'card-list';
