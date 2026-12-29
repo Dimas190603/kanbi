@@ -19,6 +19,13 @@
 
     <p id="persistence-status" role="status" hidden></p>
     <p id="board-notice" role="status"></p>
+
+    <form id="add-column-form">
+      <label for="new-column-name">New column</label>
+      <input id="new-column-name" name="name" type="text" maxlength="40" required />
+      <button type="submit">Add column</button>
+    </form>
+
     <section id="board"></section>
   </main>
 
@@ -58,6 +65,7 @@
           <button type="submit">Save</button>
           <button type="button" id="edit-column-cancel">Cancelled</button>
         </div>
+        <button type="button" id="delete-column-btn">Delete column</button>
       </form>
     </dialog>
   </section>

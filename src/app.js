@@ -1,5 +1,6 @@
 import renderBoard from './views/BoardView.js';
 import Card from './models/Card.js';
+import Column from '/models/Column.js';
 
 // -----> Commands <-----
 import CreateCardCommand from './commands/CreateCardCommand.js';
@@ -7,6 +8,8 @@ import DeleteCardCommand from './commands/DeleteCardCommand.js';
 import MoveCardCommand from './commands/MoveCardCommand.js';
 import EditCardCommand from './commands/EditCardCommand.js';
 import EditColumnCommand from './commands/EditColumnCommand.js';
+import CreateColumnCommand from './commands/CreateColumnCommand.js';
+import DeleteColumnCommand from './commands/DeleteColumnCommand.js';
 
 // -----> Core <-----
 import { findColumnIdByCardId } from './core/selectors.js';
@@ -14,6 +17,7 @@ import { getDropIndex } from './core/dropIndex.js';
 import { getCardChanges } from './core/cardChanges.js';
 import { parseWipLimit, getColumnChanges } from './core/columnChanges.js';
 import { WipLimitError, canMoveCardToColumn } from './core/wipLimit.js';
+import { LastColumnError } from './core/columnRules.js';
 
 export default function initApp({
   store,
@@ -58,7 +62,7 @@ export default function initApp({
       manager.execute(command);
       clearNotice();
     } catch (error) {
-      if (error instanceof WipLimitError) {
+      if (error instanceof WipLimitError || error instanceof LastColumnError) {
         showNotice(error.message);
         return;
       }
@@ -184,6 +188,8 @@ export default function initApp({
   const columnLimitInput = editColumnDialog.querySelector('[name="wipLimit"]');
   const columnErrorEl = editColumnDialog.querySelector('#edit-column-error');
   const columnCancelBtn = editColumnDialog.querySelector('#edit-column-cancel');
+  const addColumnForm = document.querySelector('#add-column-form');
+  const deleteColumnBtn = document.querySelector('#delete-column-btn');
 
   if (
     !columnEditDialog ||
@@ -221,6 +227,7 @@ export default function initApp({
     editingColumnId = column.id;
     columnNameInput.value = column.name;
     columnLimitInput.value = column.wipLimit ?? '';
+    deleteColumnBtn.disabled = store.getState().columnOrder.length <= 1;
     clearColumnError();
     editColumnDialog.showModal();
   });
@@ -268,6 +275,38 @@ export default function initApp({
   columnCancelBtn.addEventListener('click', () => editColumnDialog.close());
   editColumnDialog.addEventListener('close', () => {
     editingColumnId = null;
+  });
+
+  // =====> Add new Column <=====
+  addColumnForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = addColumnForm.querySelector('[name="name"]');
+    const name = input.value.trim();
+
+    if (name === '') {
+      showNotice('Column name cannot be empty');
+      return;
+    }
+    run(new CreateColumnCommand(store, new Column(crypto.randomUUID(), name)));
+    input.value = '';
+  });
+
+  // =====> Delete Column <=====
+  deleteColumnBtn.addEventListener('click', () => {
+    const columnId = editingColumnId;
+    const column = store.getState().columns[columnId];
+    if (!column) return;
+
+    const count = column.cardIds.length;
+    const message =
+      count > 0
+        ? `Delete "${column.name}" and its ${count} card(s)? You can undo this.`
+        : `Delete "${column.name}"? You can undo this.`;
+
+    if (!window.confirm(message)) return;
+
+    editColumnDialog.close();
+    run(new DeleteColumnCommand(store, columnId));
   });
 
   // =====> Drag & Drop (native HTML) <=====
