@@ -1,4 +1,5 @@
 # Kanbi
+
 **Status:** work in progress. The live demo and screenshots are coming soon.
 
 A Kanban board built with **vanilla JavaScript**: no framework and no state library. The reactive state engine, undo/redo, drag and drop, and offline persistence are all hand-written to show how these things work under the hood.
@@ -22,10 +23,11 @@ Implemented:
 - Undo / redo for every card action (buttons, `Ctrl+Z` / `Ctrl+Y`)
 - Offline persistence in IndexedDB: the board survives a refresh
 - Graceful degradation: the app keeps working if storage is unavailable, and unrecognized saved data is backed up instead of overwritten
+- WIP limitsper column: Full / Over limit indicators, adding or dropping into a full column is blocked
 
 Planned (see [`docs/PROGRESS.md`](docs/PROGRESS.md)):
 
-- Column management, WIP limits
+- Column management
 - Keyboard-first interaction (select, move, drop without a mouse)
 - Optimistic UI with rollback, command palette (`Ctrl+K`), activity log, search and filter
 - Responsive layout and touch support
@@ -126,16 +128,17 @@ Tests cover the store, the command manager, every command, the models, the drop-
 
 Lighthouse (mobile) on the deployed site: TODO
 
-| Performance | Accessibility | Best Practices | SEO |
-|---|---|---|---|
-| TODO | TODO | TODO | TODO |
+| Performance | Accessibility | Best Practices | SEO  |
+| ----------- | ------------- | -------------- | ---- |
+| TODO        | TODO          | TODO           | TODO |
 
 ## Roadmap
 
 - [x] State store, command system, undo/redo
 - [x] Card create, edit, delete, move, and drag and drop
 - [x] Offline persistence
-- [ ] Column management and WIP limits
+- [x] WIP limits
+- [ ] Column management
 - [ ] Keyboard-first interaction
 - [ ] Optimistic UI, command palette, activity log, search and filter
 - [ ] Responsive layout, deployment, CI

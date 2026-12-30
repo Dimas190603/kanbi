@@ -1,6 +1,6 @@
 import renderBoard from './views/BoardView.js';
 import Card from './models/Card.js';
-import Column from '/models/Column.js';
+import Column from './models/Column.js';
 
 // -----> Commands <-----
 import CreateCardCommand from './commands/CreateCardCommand.js';
@@ -287,7 +287,12 @@ export default function initApp({
       showNotice('Column name cannot be empty');
       return;
     }
-    run(new CreateColumnCommand(store, new Column(crypto.randomUUID(), name)));
+    run(
+      new CreateColumnCommand(
+        store,
+        new Column({ id: crypto.randomUUID(), name })
+      )
+    );
     input.value = '';
   });
 
